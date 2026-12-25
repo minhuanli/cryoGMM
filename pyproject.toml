@@ -12,6 +12,15 @@ authors = [
 license = { text = "MIT" }
 readme = "README.md"
 requires-python = ">=3.10"
+dependencies = [
+    "numpy",
+    "torch",
+    "mdtraj",
+    "scikit-learn",
+    "fpsample",
+    "tqdm",
+    "matplotlib",
+]
 classifiers = [
     "Programming Language :: Python :: 3",
     "License :: OSI Approved :: MIT License",
