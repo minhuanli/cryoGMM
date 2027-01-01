@@ -39,7 +39,7 @@ import numpy as np
 from cryogmm import Whitener
 from cryogmm.utils import assert_tensor, assert_numpy
 from cryogmm.models.gmm import sample_gmm_with_bond_filter, build_cluster_whitener_and_params
-from cryogmm.utils import save_samples_to_pdb
+from cryogmm.utils import save_samples_to_pdb, load_aligned_trajectory
 
 from pathlib import Path
 from tqdm import tqdm
@@ -57,7 +57,8 @@ def parse_args():
     # --- paths ---
     parser.add_argument(
         "--traj_path", type=str, required=True,
-        help="Path to trajectory positions (.pt file, shape (N_frames, N_atoms, 3), nm units).",
+        help="Trajectory coordinates: a .pt tensor of shape (N_frames, N_atoms, 3) "
+             "in nm, or any MDTraj-readable trajectory file (XTC, DCD, ...).",
     )
     parser.add_argument(
         "--traj_top", type=str, required=True,
@@ -69,8 +70,8 @@ def parse_args():
     )
     parser.add_argument(
         "--weights_path_template", type=str, required=True,
-        help="Template path to SBI weight files. Must contain {set_id} and {job_id}. "
-             "May also contain {n_clusters}.",
+        help="Template path to SBI weight files. Must contain {set_id}; may also "
+             "contain {job_id} and {n_clusters}.",
     )
     parser.add_argument(
         "--output_root", type=str, required=True,
@@ -90,17 +91,22 @@ def parse_args():
     parser.add_argument("--n_samples",              type=int,   default=200,
                         help="GMM samples to generate per job/set.")
     parser.add_argument("--cov_reg_min",            type=float, default=1e-4,
-                        help="Minimum eigenvalue floor for Ledoit-Wolf covariance. "
-                             "Use 1e-2 for trajectories stored in Angstroms.")
+                        help="Minimum eigenvalue floor for Ledoit-Wolf covariance (nm^2).")
     parser.add_argument("--bond_sigma_cutoff",      type=float, default=4.0)
     parser.add_argument("--bond_oversample_factor", type=int,   default=20)
 
     # --- job control ---
     parser.add_argument("--job_ids", type=str, required=True,
-                        help="Comma-separated job IDs.")
+                        help="Comma-separated job IDs, e.g. 1001,1002 or control_closed. "
+                             "Each names one weight file and the output folder Job_{job_id}.")
     parser.add_argument("--set_ids", type=str, default="0,1,2,3,4",
                         help="Comma-separated set IDs (default: 0,1,2,3,4).")
     parser.add_argument("--device",  type=str, default="cuda:0")
+    parser.add_argument("--angstrom_to_nm", action="store_true",
+                        help="Divide trajectory coordinates by 10 (for trajectories stored in "
+                             "Angstroms). All thresholds and the output PDBs assume nm.")
+    parser.add_argument("--seed", type=int, default=None,
+                        help="Seed the torch and numpy RNGs so the GMM samples are reproducible.")
     parser.add_argument("--force",   action="store_true",
                         help="Recompute and overwrite cached whiteners/covariances.")
     parser.add_argument("--shared_clusters", action="store_true",
@@ -117,7 +123,7 @@ def parse_args():
 def main():
     args = parse_args()
 
-    job_ids    = np.array([int(x) for x in args.job_ids.split(",")])
+    job_ids    = [x.strip() for x in args.job_ids.split(",") if x.strip()]
     set_ids    = np.array([int(x) for x in args.set_ids.split(",")])
     device     = args.device
     force      = args.force
@@ -131,20 +137,20 @@ def main():
     print(f"  output_root: {output_root}", flush=True)
     print(f"  device     : {device}", flush=True)
     print(f"  cov_reg_min: {args.cov_reg_min}", flush=True)
+    if args.seed is not None:
+        torch.manual_seed(args.seed)
+        np.random.seed(args.seed)
+        print(f"  seed       : {args.seed}", flush=True)
 
     # ------------------------------------------------------------------
     # Load and align trajectory (once)
     # ------------------------------------------------------------------
     print("\nLoading and processing trajectory...", flush=True)
-    traj_xyz = torch.load(args.traj_path, weights_only=True).numpy()
-    pdb = md.load_pdb(args.traj_top)
-    traj_obj = md.Trajectory(traj_xyz, pdb.top)
-    traj_aligned = traj_obj.superpose(
-        traj_obj, 0,
-        atom_indices=traj_obj.top.select(args.alignment_selection),
-    )
-    traj_aligned_BB = traj_aligned.atom_slice(
-        traj_aligned.top.select(args.bb_selection)
+    traj_aligned_BB = load_aligned_trajectory(
+        args.traj_path, args.traj_top,
+        alignment_selection=args.alignment_selection,
+        atom_selection=args.bb_selection,
+        angstrom_to_nm=args.angstrom_to_nm,
     )
     xyz     = traj_aligned_BB.xyz   # (N_total, N_atoms, 3)
     n_atoms = traj_aligned_BB.n_atoms

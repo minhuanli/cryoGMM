@@ -78,16 +78,18 @@ Fits per-cluster local PCA whiteners using Ledoit-Wolf covariance estimation, th
 
 | Argument | Description |
 |----------|-------------|
-| `--traj_path` | Path to trajectory `.pt` file |
+| `--traj_path` | Trajectory: a `.pt` tensor in nm, or any MDTraj-readable file (XTC, DCD, ...) |
 | `--traj_top` | Path to topology `.pdb` |
 | `--cluster_root` | Cluster directory. May contain `{n_clusters}` template. |
 | `--weights_path_template` | Weight file template. Must contain `{set_id}` and `{job_id}`. May contain `{n_clusters}`. |
 | `--output_root` | Output root directory |
 | `--bb_selection` | MDTraj selection for backbone atoms (e.g. `"name BB2"`) |
 | `--alignment_selection` | MDTraj selection for superposition |
-| `--job_ids` | Comma-separated SBI job IDs |
+| `--job_ids` | Comma-separated job IDs (numbers or names); each fills `{job_id}` and names `Job_{job_id}/` |
 | `--n_clusters` | Number of clusters (default: 40) |
-| `--cov_reg_min` | Minimum covariance eigenvalue (default: `1e-4`; use `1e-2` for Å-scale) |
+| `--cov_reg_min` | Minimum covariance eigenvalue in nm² (default: `1e-4`) |
+| `--angstrom_to_nm` | Divide coordinates by 10, for trajectories stored in Å |
+| `--seed` | Seed the samplers, for reproducible GMM samples |
 | `--force` | Recompute cached whiteners |
 
 ### Example command
@@ -268,7 +270,7 @@ ROOT_DIR=/data/gmm_results SYSTEM_PATH=my_system N_CLUSTERS=40 \
 
 ### Ångström-scale trajectories
 
-If your trajectory is stored in Å (e.g. from FarFar or all-atom simulations), pass `--angstrom_to_nm` to `gmm_cvs.py`. `cryogmm-build-gmm` has no such flag — it works in whatever units the trajectory uses, and measures the bond-length statistics from that same trajectory, so it stays self-consistent. Do increase its `--cov_reg_min` to `1e-2`, since eigenvalue thresholds scale quadratically with coordinate units.
+If your trajectory is stored in Å (e.g. from FarFar or all-atom simulations), pass `--angstrom_to_nm` to `cryogmm-build-gmm` and `gmm_cvs.py`, as in `cryogmm-fps`. The GMM build assumes nm throughout: the PCA eigenvalue cutoff and the fallback width for degenerate clusters are fixed in nm², and the sampled PDBs are written through MDTraj, which reads coordinates as nm. With the flag, the defaults (including `--cov_reg_min 1e-4`) apply unchanged.
 
 ### Degenerate clusters
 

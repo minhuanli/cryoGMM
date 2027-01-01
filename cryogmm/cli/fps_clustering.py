@@ -124,8 +124,8 @@ def parse_args():
             "  python fps_clustering.py \\\n"
             "      --traj_path positions_all_traj.pt --traj_top top.pdb \\\n"
             "      --alignment_selection '(resi > 108) and name BB2' \\\n"
-            "      --cv dist:325,785 --cv dist:33,529 \\\n"
-            "      --cv_labels 'CV1, dist(A50-C120)' 'CV2, dist(G6-A81)' \\\n"
+            "      --cv dist:332,791 --cv dist:33,529 \\\n"
+            "      --cv_labels 'TL/TLR, dist(A153-C223)' 'MC/MCR, dist(G108-A183)' \\\n"
             "      --n_clusters 40 --output_root ./fps_clustering\n"
         ),
     )

@@ -283,9 +283,9 @@ clustering definition: keep it fixed across the sets you intend to compare.
 ### Ångström-scale trajectories
 
 Pass `--angstrom_to_nm` for trajectories stored in Å, and remember to keep the
-unit convention consistent in the later steps (`gmm_build.py` and `gmm_cvs.py`
-take the same flag, and `--cov_reg_min` must be raised to `1e-2`; see the
-"Ångström-scale trajectories" note in [docs/tutorial.md](tutorial.md)).
+unit convention consistent in the later steps (`cryogmm-build-gmm` and `gmm_cvs.py`
+take the same flag; see the "Ångström-scale trajectories" note in
+[docs/tutorial.md](tutorial.md)).
 
 ### Library API
 
